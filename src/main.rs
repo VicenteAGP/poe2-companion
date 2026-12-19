@@ -1,6 +1,7 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod app;
+mod tree_view;
 
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {

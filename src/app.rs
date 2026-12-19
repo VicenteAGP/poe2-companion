@@ -6,6 +6,7 @@ use poe2_companion::cache::{data_dir, Cache};
 use poe2_companion::calc::{craft_estimate, PriceTable};
 use poe2_companion::checklist::Checklist;
 use poe2_companion::models::{clean_mod_text, ExchangeResponse, League, StashLine};
+use crate::tree_view::TreeView;
 use std::path::PathBuf;
 use std::sync::{mpsc, Arc};
 
@@ -65,6 +66,7 @@ enum Tab {
     Calculator,
     Checklist,
     Search,
+    Tree,
 }
 
 struct SearchData {
@@ -99,6 +101,7 @@ pub struct App {
     // Buscador
     search: Loader<SearchData>,
     query: String,
+    tree: Option<TreeView>,
 }
 
 fn style(ctx: &egui::Context) {
@@ -147,6 +150,7 @@ impl App {
             new_task: String::new(),
             search: Loader::new(),
             query: String::new(),
+            tree: None,
         }
     }
 
@@ -208,6 +212,7 @@ impl App {
                 (Tab::Calculator, "Calculadora"),
                 (Tab::Checklist, "Checklist"),
                 (Tab::Search, "Buscador"),
+                (Tab::Tree, "Árbol de pasivas"),
             ] {
                 ui.selectable_value(&mut self.tab, tab, label);
             }
@@ -520,7 +525,7 @@ impl eframe::App for App {
                 Tab::Economy => self.ensure_economy(ctx),
                 Tab::Calculator => self.ensure_currency(ctx),
                 Tab::Search => self.ensure_search(ctx),
-                Tab::Checklist => {}
+                Tab::Checklist | Tab::Tree => {}
             }
         }
         egui::TopBottomPanel::top("top").show(ctx, |ui| {
@@ -537,6 +542,7 @@ impl eframe::App for App {
                 Tab::Calculator => self.calculator_tab(ui),
                 Tab::Checklist => self.checklist_tab(ui),
                 Tab::Search => self.search_tab(ui),
+                Tab::Tree => self.tree.get_or_insert_with(TreeView::new).show(ui),
             }
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
                 ui.label(RichText::new("Datos: poe.ninja · proyecto no oficial, sin relación con Grinding Gear Games").small().color(MUTED));
