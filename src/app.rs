@@ -516,6 +516,10 @@ fn fmt_price(v: f64) -> String {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Al cerrar la ventana se sale del proceso sin esperar al cierre del contexto gráfico.
+        if ctx.input(|i| i.viewport().close_requested()) {
+            std::process::exit(0);
+        }
         self.leagues.poll();
         self.economy.poll();
         self.currency.poll();
