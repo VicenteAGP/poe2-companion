@@ -6,6 +6,7 @@ use poe2_companion::cache::{data_dir, Cache};
 use poe2_companion::calc::{craft_estimate, PriceTable};
 use poe2_companion::checklist::Checklist;
 use poe2_companion::models::{clean_mod_text, ExchangeResponse, League, StashLine};
+use crate::build_view::{BuildView, Market};
 use crate::tree_view::TreeView;
 use std::path::PathBuf;
 use std::sync::{mpsc, Arc};
@@ -67,6 +68,7 @@ enum Tab {
     Checklist,
     Search,
     Tree,
+    BuildFilter,
 }
 
 struct SearchData {
@@ -102,6 +104,7 @@ pub struct App {
     search: Loader<SearchData>,
     query: String,
     tree: Option<TreeView>,
+    build_view: Option<BuildView>,
 }
 
 fn style(ctx: &egui::Context) {
@@ -151,6 +154,7 @@ impl App {
             search: Loader::new(),
             query: String::new(),
             tree: None,
+            build_view: None,
         }
     }
 
@@ -213,6 +217,7 @@ impl App {
                 (Tab::Checklist, "Checklist"),
                 (Tab::Search, "Buscador"),
                 (Tab::Tree, "Árbol de pasivas"),
+                (Tab::BuildFilter, "Build y filtro"),
             ] {
                 ui.selectable_value(&mut self.tab, tab, label);
             }
@@ -525,6 +530,10 @@ impl eframe::App for App {
                 Tab::Economy => self.ensure_economy(ctx),
                 Tab::Calculator => self.ensure_currency(ctx),
                 Tab::Search => self.ensure_search(ctx),
+                Tab::BuildFilter => {
+                    self.ensure_currency(ctx);
+                    self.ensure_search(ctx);
+                }
                 Tab::Checklist | Tab::Tree => {}
             }
         }
@@ -543,6 +552,14 @@ impl eframe::App for App {
                 Tab::Checklist => self.checklist_tab(ui),
                 Tab::Search => self.search_tab(ui),
                 Tab::Tree => self.tree.get_or_insert_with(TreeView::new).show(ui),
+                Tab::BuildFilter => {
+                    let (primary, uniques) = match &self.search.data {
+                        Some(d) => (d.primary.as_str(), d.lines.as_slice()),
+                        None => ("", &[][..]),
+                    };
+                    let market = Market { primary, uniques, currency: self.currency.data.as_ref() };
+                    self.build_view.get_or_insert_with(BuildView::new).show(ui, &market);
+                }
             }
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
                 ui.label(RichText::new("Datos: poe.ninja · proyecto no oficial, sin relación con Grinding Gear Games").small().color(MUTED));

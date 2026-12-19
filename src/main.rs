@@ -1,6 +1,7 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod app;
+mod build_view;
 mod tree_view;
 
 fn main() -> eframe::Result {

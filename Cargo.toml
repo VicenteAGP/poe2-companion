@@ -1,6 +1,6 @@
 [package]
 name = "poe2-companion"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Companion de escritorio para Path of Exile 2: economía, calculadora, árbol de pasivas, checklist y buscador de objetos únicos"
 license = "MIT"

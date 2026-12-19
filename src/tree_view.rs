@@ -3,6 +3,7 @@
 use eframe::egui::{self, Color32, Pos2, RichText, Sense, Stroke, Vec2};
 use poe2_companion::cache::data_dir;
 use poe2_companion::planner::{delete_build, list_builds, load_build, save_build, Planner};
+use poe2_companion::stats::{aggregate, node_lines};
 use poe2_companion::tree::{Kind, Node, Tree};
 use std::path::PathBuf;
 
@@ -123,7 +124,13 @@ impl TreeView {
         ui.horizontal(|ui| {
             ui.text_edit_singleline(&mut self.build_name);
             if ui.button("Guardar").clicked() {
-                self.message = Some(match save_build(&self.builds_dir, &self.build_name, &self.planner.to_build()) {
+                // conserva únicos y notas si el build ya existía
+                let mut build = self.planner.to_build();
+                if let Ok(old) = load_build(&self.builds_dir, &self.build_name) {
+                    build.uniques = old.uniques;
+                    build.notes = old.notes;
+                }
+                self.message = Some(match save_build(&self.builds_dir, &self.build_name, &build) {
                     Ok(()) => (true, "Build guardado".into()),
                     Err(e) => (false, e),
                 });
@@ -164,12 +171,9 @@ impl TreeView {
         ui.separator();
         ui.label(RichText::new("Estadísticas").color(GOLD).strong());
         egui::ScrollArea::vertical().id_salt("stats").show(ui, |ui| {
-            for (line, n) in self.planner.stat_summary(&self.tree) {
-                if n > 1 {
-                    ui.label(format!("{line}  ×{n}"));
-                } else {
-                    ui.label(line);
-                }
+            let ids: Vec<u32> = self.planner.allocated().iter().copied().collect();
+            for t in aggregate(node_lines(&self.tree, &ids)) {
+                ui.label(t.display());
             }
         });
     }

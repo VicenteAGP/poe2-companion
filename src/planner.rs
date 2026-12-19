@@ -10,6 +10,18 @@ use std::path::Path;
 pub struct Build {
     pub class: usize,
     pub allocated: BTreeSet<u32>,
+    /// Objetos únicos que busca este build (el filtro de botín los resalta).
+    #[serde(default)]
+    pub uniques: Vec<UniqueRef>,
+    #[serde(default)]
+    pub notes: String,
+}
+
+/// Único del build: nombre y tipo base (el filtro de PoE compara por tipo base).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct UniqueRef {
+    pub name: String,
+    pub base: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -124,7 +136,7 @@ impl Planner {
     }
 
     pub fn to_build(&self) -> Build {
-        Build { class: self.class, allocated: self.allocated.iter().copied().collect() }
+        Build { class: self.class, allocated: self.allocated.iter().copied().collect(), ..Build::default() }
     }
 
     /// Reconstruye desde un build guardado, descartando nodos desconocidos o desconectados.
@@ -249,7 +261,18 @@ mod tests {
         b.allocated.remove(&2);
         let q = Planner::from_build(&t, &b).unwrap();
         assert_eq!(q.allocated().len(), 1);
-        assert!(Planner::from_build(&t, &Build { class: 9, allocated: Default::default() }).is_none());
+        assert!(Planner::from_build(&t, &Build { class: 9, ..Build::default() }).is_none());
+    }
+
+    #[test]
+    fn builds_antiguos_sin_uniques_se_cargan() {
+        let b: Build = serde_json::from_str(r#"{"class":1,"allocated":[2,3]}"#).unwrap();
+        assert!(b.uniques.is_empty() && b.notes.is_empty() && b.allocated.len() == 2);
+        let n: Build = serde_json::from_str(&serde_json::to_string(&Build {
+            uniques: vec![UniqueRef { name: "A".into(), base: "B".into() }],
+            ..b.clone()
+        }).unwrap()).unwrap();
+        assert_eq!(n.uniques[0].base, "B");
     }
 
     #[test]
