@@ -10,7 +10,7 @@ Companion de escritorio para **Path of Exile 2**, escrito en Rust con [egui](htt
 - **Calculadora**: conversor entre divisas y estimación del coste de un crafteo repetido (intentos esperados y con 90 % de seguridad).
 - **Checklist**: objetivos por personaje con barra de progreso, guardados en local (`%LOCALAPPDATA%\poe2-companion\checklist.json`).
 - **Árbol de pasivas**: visor y planificador del árbol completo (5 592 nodos). Arrastra para moverte, rueda para hacer zoom, clic para asignar el camino más corto hasta un nodo o quitarlo (se liberan los nodos que queden desconectados). Elige clase, busca nodos por nombre o estadística, ve el resumen de estadísticas y guarda/carga builds en `%LOCALAPPDATA%\poe2-companion\builds`.
-- **Build y filtro**: elige un build guardado, añade los objetos únicos que buscas (con precio y coste total), y mira sus atributos y estadísticas sumadas (p. ej. «+85 to maximum Life» en vez de líneas repetidas). Genera un **filtro de botín** (`.filter`) que resalta en el juego esos únicos, las divisas valiosas y las bases de armadura de tus atributos. Se guarda en `Documentos\My Games\Path of Exile 2` si existe (si no, en `%LOCALAPPDATA%\poe2-companion\filters`); actívalo en el juego en Opciones › Juego › Filtro de botín y pulsa Recargar.
+- **Build y filtro**: elige un build guardado, añade los objetos únicos que buscas (con precio y coste total), equipa objetos en cada hueco (un único de poe.ninja con sus modificadores, o el texto de un objeto copiado con Ctrl+C en el juego) y mira los atributos y las estadísticas sumadas de árbol + equipo (p. ej. «+85 to maximum Life» en vez de líneas repetidas). Genera un **filtro de botín** (`.filter`) que resalta en el juego esos únicos, las divisas valiosas y las bases de armadura de tus atributos. Se guarda en `Documentos\My Games\Path of Exile 2` si existe (si no, en `%LOCALAPPDATA%\poe2-companion\filters`); actívalo en el juego en Opciones › Juego › Filtro de botín y pulsa Recargar.
 - **Buscador**: objetos únicos (armas, armaduras, accesorios, frascos, joyas, reliquias, tablillas…) por nombre, base o modificador, con su precio.
 
 ## Datos
@@ -55,6 +55,7 @@ cargo clippy --all-targets -- -D warnings
 | `cache.rs` | Caché en disco con caducidad |
 | `tree.rs` | Grafo del árbol de pasivas, caminos y búsqueda |
 | `planner.rs` | Asignar/quitar nodos, contadores y builds guardados (con únicos y notas) |
+| `gear.rs` | Huecos de equipo y lectura del texto de objetos copiados |
 | `stats.rs` | Suma de estadísticas del árbol y atributos totales |
 | `filter.rs` | Generador de filtros de botín |
 | `app.rs`, `tree_view.rs`, `build_view.rs` | Interfaz egui |

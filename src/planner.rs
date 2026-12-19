@@ -15,6 +15,9 @@ pub struct Build {
     pub uniques: Vec<UniqueRef>,
     #[serde(default)]
     pub notes: String,
+    /// Equipamiento por hueco (clave de `gear::SLOTS`).
+    #[serde(default)]
+    pub gear: BTreeMap<String, crate::gear::GearItem>,
 }
 
 /// Único del build: nombre y tipo base (el filtro de PoE compara por tipo base).

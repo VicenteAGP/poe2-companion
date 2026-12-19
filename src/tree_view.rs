@@ -129,6 +129,7 @@ impl TreeView {
                 if let Ok(old) = load_build(&self.builds_dir, &self.build_name) {
                     build.uniques = old.uniques;
                     build.notes = old.notes;
+                    build.gear = old.gear;
                 }
                 self.message = Some(match save_build(&self.builds_dir, &self.build_name, &build) {
                     Ok(()) => (true, "Build guardado".into()),

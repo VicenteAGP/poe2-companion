@@ -4,7 +4,8 @@ use eframe::egui::{self, Color32, RichText};
 use poe2_companion::cache::data_dir;
 use poe2_companion::calc::PriceTable;
 use poe2_companion::filter::{generate, main_attributes, Currency, FilterSpec};
-use poe2_companion::models::{ExchangeResponse, StashLine};
+use poe2_companion::gear::{parse_item_text, resolve_ranges, slot_label, GearItem, SLOTS};
+use poe2_companion::models::{clean_mod_text, ExchangeResponse, StashLine};
 use poe2_companion::planner::{list_builds, load_build, save_build, Build, UniqueRef};
 use poe2_companion::stats::{aggregate, attributes, node_lines};
 use poe2_companion::tree::Tree;
@@ -31,6 +32,8 @@ pub struct BuildView {
     currency_min: f64,
     min_ilvl: u32,
     bases: Option<[bool; 3]>,
+    gear_slot: usize,
+    gear_text: String,
     message: Option<(bool, String)>,
 }
 
@@ -48,6 +51,8 @@ impl BuildView {
             currency_min: 1.0,
             min_ilvl: 82,
             bases: None,
+            gear_slot: 0,
+            gear_text: String::new(),
             message: None,
         }
     }
@@ -104,26 +109,32 @@ impl BuildView {
         egui::ScrollArea::vertical().show(ui, |ui| {
             self.uniques_panel(ui, market);
             ui.separator();
+            self.gear_panel(ui);
+            ui.separator();
             self.filter_panel(ui, market);
         });
     }
 
-    fn lines(&self) -> Vec<&str> {
-        node_lines(&self.tree, &self.build.allocated)
+    /// Estadísticas del árbol más los modificadores del equipamiento.
+    fn lines(&self) -> Vec<String> {
+        let mut v: Vec<String> = node_lines(&self.tree, &self.build.allocated).into_iter().map(String::from).collect();
+        v.extend(self.build.gear.values().flat_map(|g| g.mods.iter().cloned()));
+        v
     }
 
     fn stats_panel(&mut self, ui: &mut egui::Ui) {
-        let lines = self.lines();
+        let owned = self.lines();
+        let lines: Vec<&str> = owned.iter().map(String::as_str).collect();
         let a = attributes(self.build.class, &lines);
-        ui.label(RichText::new("Atributos (clase + árbol)").color(GOLD).strong());
+        ui.label(RichText::new("Atributos (clase + árbol + equipo)").color(GOLD).strong());
         ui.label(format!("Fuerza {}   Destreza {}   Inteligencia {}", a.strength, a.dexterity, a.intelligence));
         if a.free > 0 {
             ui.label(RichText::new(format!("+{} puntos libres a repartir a elección", a.free)).color(MUTED));
         }
-        ui.label(RichText::new("No incluye objetos ni gemas.").small().color(MUTED));
+        ui.label(RichText::new("No incluye gemas ni bonos temporales.").small().color(MUTED));
         ui.separator();
-        ui.label(RichText::new(format!("{} nodos · totales del árbol", self.build.allocated.len())).color(GOLD).strong());
-        let totals = aggregate(lines);
+        ui.label(RichText::new(format!("{} nodos + {} objetos · totales", self.build.allocated.len(), self.build.gear.len())).color(GOLD).strong());
+        let totals = aggregate(lines.iter().copied());
         egui::ScrollArea::vertical().id_salt("bf_totals").show(ui, |ui| {
             for t in totals {
                 ui.label(t.display());
@@ -164,10 +175,29 @@ impl BuildView {
         let q = self.query.trim().to_lowercase();
         if q.len() >= 2 {
             let mut add = None;
+            let mut equip = None;
             for (_, l) in market.uniques.iter().filter(|(_, l)| l.name.to_lowercase().contains(&q)).take(8) {
-                if ui.small_button(format!("+ {}  ·  {}", l.name, l.base_type)).clicked() {
-                    add = Some(UniqueRef { name: l.name.clone(), base: l.base_type.clone() });
-                }
+                ui.horizontal(|ui| {
+                    if ui.small_button(format!("+ {}  ·  {}", l.name, l.base_type)).clicked() {
+                        add = Some(UniqueRef { name: l.name.clone(), base: l.base_type.clone() });
+                    }
+                    if ui.small_button(format!("Equipar en {}", slot_label(SLOTS[self.gear_slot].0))).clicked() {
+                        equip = Some(GearItem {
+                            name: l.name.clone(),
+                            base: l.base_type.clone(),
+                            mods: l
+                                .implicit_modifiers
+                                .iter()
+                                .chain(&l.explicit_modifiers)
+                                .flat_map(|m| clean_mod_text(&m.text).lines().map(resolve_ranges).collect::<Vec<_>>())
+                                .collect(),
+                        });
+                    }
+                });
+            }
+            if let Some(g) = equip {
+                self.build.gear.insert(SLOTS[self.gear_slot].0.to_string(), g);
+                self.persist();
             }
             if let Some(u) = add {
                 if !self.build.uniques.contains(&u) {
@@ -182,6 +212,46 @@ impl BuildView {
         }
     }
 
+    fn gear_panel(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new("Equipamiento").color(GOLD).strong());
+        let mut remove = None;
+        for (key, label) in SLOTS {
+            let Some(g) = self.build.gear.get(*key) else { continue };
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("{label}:")).color(MUTED));
+                ui.label(format!("{} · {}", g.name, g.base)).on_hover_text(g.mods.join("\n"));
+                if ui.small_button("✕").clicked() {
+                    remove = Some(key.to_string());
+                }
+            });
+        }
+        if let Some(k) = remove {
+            self.build.gear.remove(&k);
+            self.persist();
+        }
+        ui.horizontal(|ui| {
+            ui.label("Hueco:");
+            egui::ComboBox::from_id_salt("bf_slot").selected_text(SLOTS[self.gear_slot].1).show_ui(ui, |ui| {
+                for (i, (_, label)) in SLOTS.iter().enumerate() {
+                    ui.selectable_value(&mut self.gear_slot, i, *label);
+                }
+            });
+        });
+        ui.label(RichText::new("Equipa un único con el buscador de arriba, o pega el texto de un objeto (Ctrl+C sobre él en el juego):").small().color(MUTED));
+        ui.add(egui::TextEdit::multiline(&mut self.gear_text).desired_rows(4).desired_width(f32::INFINITY));
+        if ui.button("Equipar texto pegado").clicked() {
+            match parse_item_text(&self.gear_text) {
+                Some(g) => {
+                    self.build.gear.insert(SLOTS[self.gear_slot].0.to_string(), g);
+                    self.gear_text.clear();
+                    self.message = None;
+                    self.persist();
+                }
+                None => self.message = Some((false, "No se reconoció ningún objeto en el texto.".into())),
+            }
+        }
+    }
+
     fn filter_panel(&mut self, ui: &mut egui::Ui, market: &Market) {
         ui.label(RichText::new("Filtro de botín").color(GOLD).strong());
         ui.label(
@@ -189,7 +259,8 @@ impl BuildView {
                 .small()
                 .color(MUTED),
         );
-        let lines = self.lines();
+        let owned = self.lines();
+        let lines: Vec<&str> = owned.iter().map(String::as_str).collect();
         let auto = main_attributes(&attributes(self.build.class, &lines));
         let bases = self.bases.get_or_insert(auto);
         ui.horizontal(|ui| {
