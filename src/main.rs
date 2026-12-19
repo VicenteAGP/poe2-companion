@@ -9,7 +9,12 @@ fn main() -> eframe::Result {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_inner_size([1040.0, 700.0])
             .with_min_inner_size([760.0, 480.0])
-            .with_title("PoE 2 Companion"),
+            .with_title("PoE 2 Companion")
+            .with_icon(eframe::egui::IconData {
+                rgba: include_bytes!("../assets/icon_64.rgba").to_vec(),
+                width: 64,
+                height: 64,
+            }),
         ..Default::default()
     };
     eframe::run_native(
